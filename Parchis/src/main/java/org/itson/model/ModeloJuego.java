@@ -375,7 +375,6 @@ public class ModeloJuego implements IGameState {
                 this.slotPorJugador.putAll(dto.getSlotsJugadores());
             }
             if (dto.getNombresJugadores() != null && !dto.getNombresJugadores().isEmpty()) {
-                this.nombrePorJugador.clear();
                 this.nombrePorJugador.putAll(dto.getNombresJugadores());
             }
             if (dto.getJugadoresActivos() != null) {

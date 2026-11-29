@@ -48,6 +48,8 @@ public class Suscriptor implements ISuscriptor, IBroker {
                 if (evento.getTipo() == TipoEvento.ASIGNAR_ID) {
                     this.idClienteLocal = UUID.fromString(evento.getContenidoJson());
                     modeloLocal.registrarJugadorEnSala(this.idClienteLocal, this.nombreLocal);
+                    EstadoPartidaDTO estadoInicial = modeloLocal.construirEstadoDTO(TipoEvento.SYNC_ESTADO, this.idClienteLocal);
+                    modeloLocal.notificaObservadores(estadoInicial);
                     if (onIdAsignadoCallback != null) {
                         onIdAsignadoCallback.accept(this.idClienteLocal);
                     }
@@ -57,7 +59,7 @@ public class Suscriptor implements ISuscriptor, IBroker {
                 }
             }
         } catch (IOException e) {
-            System.out.println("Conexión con el broker finalizada");
+            System.out.println("Conexión con Bróker finalizada.");
         }
     }
 
@@ -68,7 +70,10 @@ public class Suscriptor implements ISuscriptor, IBroker {
                 modeloLocal.registrarJugadorEnSala(payload.getIdEmisor(), payload.getContenidoJson());
                 EstadoPartidaDTO dto = modeloLocal.construirEstadoDTO(TipoEvento.SYNC_ESTADO, idClienteLocal);
                 modeloLocal.notificaObservadores(dto);
-                publicar(topico, new EventoJuegoJSON(topico, TipoEvento.SYNC_ESTADO, idClienteLocal, dto.toJsonPlano()));
+                new Thread(() -> {
+                    try { Thread.sleep(150); } catch (InterruptedException ignored) {}
+                    publicar(topico, new EventoJuegoJSON(topico, TipoEvento.SYNC_ESTADO, idClienteLocal, dto.toJsonPlano()));
+                }).start();
             }
             return;
         }
@@ -81,6 +86,7 @@ public class Suscriptor implements ISuscriptor, IBroker {
                 payload.getTipo() == TipoEvento.FIN_PARTIDA ||
                 payload.getTipo() == TipoEvento.INICIAR_JUEGO ||
                 payload.getTipo() == TipoEvento.SYNC_ESTADO) {
+
             EstadoPartidaDTO dto = deserializarEvento(payload);
             modeloLocal.aplicarEstadoRemotoDTO(dto);
         }
