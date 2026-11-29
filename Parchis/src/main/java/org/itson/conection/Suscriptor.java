@@ -64,9 +64,12 @@ public class Suscriptor implements ISuscriptor, IBroker {
     @Override
     public void onMensajeRecibido(String topico, EventoJuegoJSON payload) {
         if (payload.getTipo() == TipoEvento.JUGADOR_UNIDO) {
-            modeloLocal.registrarJugadorEnSala(payload.getIdEmisor(), payload.getContenidoJson());
-            EstadoPartidaDTO dto = modeloLocal.construirEstadoDTO(TipoEvento.SYNC_ESTADO, idClienteLocal);
-            modeloLocal.notificaObservadores(dto);
+            if (payload.getIdEmisor() != null && !payload.getIdEmisor().equals(idClienteLocal)) {
+                modeloLocal.registrarJugadorEnSala(payload.getIdEmisor(), payload.getContenidoJson());
+                EstadoPartidaDTO dto = modeloLocal.construirEstadoDTO(TipoEvento.SYNC_ESTADO, idClienteLocal);
+                modeloLocal.notificaObservadores(dto);
+                publicar(topico, new EventoJuegoJSON(topico, TipoEvento.SYNC_ESTADO, idClienteLocal, dto.toJsonPlano()));
+            }
             return;
         }
         if (payload.getIdEmisor() != null && payload.getIdEmisor().equals(idClienteLocal) &&
@@ -78,7 +81,6 @@ public class Suscriptor implements ISuscriptor, IBroker {
                 payload.getTipo() == TipoEvento.FIN_PARTIDA ||
                 payload.getTipo() == TipoEvento.INICIAR_JUEGO ||
                 payload.getTipo() == TipoEvento.SYNC_ESTADO) {
-
             EstadoPartidaDTO dto = deserializarEvento(payload);
             modeloLocal.aplicarEstadoRemotoDTO(dto);
         }
