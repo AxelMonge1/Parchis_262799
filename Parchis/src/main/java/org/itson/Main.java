@@ -1,94 +1,55 @@
 package org.itson;
 
-import org.itson.conection.GestorRed;
-import org.itson.conection.auxiliar.GestorDesconexiones;
+import org.itson.conection.Suscriptor;
 import org.itson.controller.ControladorJuego;
 import org.itson.model.ModeloJuego;
 import org.itson.view.VistaJuego;
 
-import javax.swing.SwingUtilities;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
+import javax.swing.*;
+import java.util.UUID;
 
 public class Main {
-
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             ModeloJuego modelo = new ModeloJuego();
             VistaJuego vista = new VistaJuego();
-            GestorRed gestorRed = new GestorRed();
-
-            ControladorJuego controlador = new ControladorJuego(modelo, vista, gestorRed);
-
-            gestorRed.setControlador(controlador);
             vista.setModelo(modelo);
+            Suscriptor suscriptor = new Suscriptor(modelo);
+            ControladorJuego controlador = new ControladorJuego(modelo, vista, suscriptor);
             vista.setControlador(controlador);
-
-            GestorDesconexiones gestorDesconexiones = new GestorDesconexiones(10000, gestorRed);
-
-            configurarEventosUI(vista, controlador, gestorRed, gestorDesconexiones);
-
-            vista.addWindowListener(new WindowAdapter() {
-                @Override
-                public void windowClosing(WindowEvent e) {
-                    if (gestorRed.isEsHost()) {
-                        gestorRed.cerrarServidor();
-                    }
+            UUID idPartida = UUID.fromString("00000000-0000-0000-0000-000000000001");
+            modelo.setIdPartida(idPartida);
+            vista.getBtnConfirmarCrear().addActionListener(e -> {
+                modelo.configurarPartida(
+                        vista.getCantFichasSeleccionadas(),
+                        vista.getCasillasSegurasSeleccionadas(),
+                        vista.getNumSalidaSeleccionado()
+                );
+                String nombre = vista.getNombreUsuarioCrear();
+                if (suscriptor.conectar("127.0.0.1", 5000, idPartida, nombre, idAsignado -> {
+                    vista.setIdentificadores(idPartida, idAsignado);
+                })) {
+                    vista.mostrarPantalla(VistaJuego.PANTALLA_JUEGO);
+                    vista.actualizarTextoEstado("Sala creada. Esperando jugadores...");
+                } else {
+                    JOptionPane.showMessageDialog(vista, "No se pudo conectar con servidor-broker.jar en el puerto 5000.");
                 }
             });
-
+            vista.getBtnConfirmarUnirse().addActionListener(e -> {
+                String ip = vista.getIpServidor();
+                String nombre = vista.getNombreUsuarioUnirse();
+                if (suscriptor.conectar(ip, 5000, idPartida, nombre, idAsignado -> {
+                    vista.setIdentificadores(idPartida, idAsignado);
+                })) {
+                    vista.mostrarPantalla(VistaJuego.PANTALLA_JUEGO);
+                    vista.actualizarTextoEstado("Conectado a la sala. Presiona Listo / Comenzar.");
+                } else {
+                    JOptionPane.showMessageDialog(vista, "No se pudo conectar con el servidor Bróker en " + ip);
+                }
+            });
+            vista.getBtnDado().addActionListener(e -> controlador.procesarTiradaDado());
+            vista.getBtnAccionLobby().addActionListener(e -> controlador.presionarBotonListo());
             vista.setVisible(true);
         });
-    }
-
-    private static void configurarEventosUI(VistaJuego vista,
-                                            ControladorJuego controlador,
-                                            GestorRed gestorRed,
-                                            GestorDesconexiones gestorDesconexiones) {
-
-        vista.getBtnConfirmarCrear().addActionListener(e -> {
-            String nombre = vista.getNombreUsuarioCrear();
-            if (nombre.trim().isEmpty()) {
-                vista.mostrarMensaje("Por favor ingresa un nombre de usuario.");
-                return;
-            }
-
-            vista.getModelo().setNumSalida(vista.getNumSalidaSeleccionado());
-
-            boolean servidorIniciado = gestorRed.iniciarServidor(8080);
-
-            if (servidorIniciado) {
-                gestorDesconexiones.monitorearHeartbeat();
-                gestorDesconexiones.agregarPrioridad(1);
-
-                vista.mostrarPantalla(VistaJuego.PANTALLA_JUEGO);
-                vista.mostrarMensaje("Partida creada como Host. Esperando a los demás jugadores...");
-            } else {
-                vista.mostrarMensaje("Error al abrir el puerto de red.");
-            }
-        });
-
-        vista.getBtnConfirmarUnirse().addActionListener(e -> {
-            String ip = vista.getIpServidor();
-            String nombre = vista.getNombreUsuarioUnirse();
-
-            if (nombre.trim().isEmpty() || ip.trim().isEmpty()) {
-                vista.mostrarMensaje("Ingresa la IP y tu nombre para continuar.");
-                return;
-            }
-
-            boolean conectado = gestorRed.conectarAHost(ip, 8080);
-
-            if (conectado) {
-                vista.mostrarPantalla(VistaJuego.PANTALLA_JUEGO);
-                vista.mostrarMensaje("Conectado exitosamente con el Host (" + ip + "). Presiona 'Listo'.");
-            } else {
-                vista.mostrarMensaje("No se pudo establecer conexión con " + ip);
-            }
-        });
-
-        vista.getBtnDado().addActionListener(e -> controlador.procesarTiradaDado());
-
-        vista.getBtnAccionLobby().addActionListener(e -> controlador.presionarBotonListo());
     }
 }
