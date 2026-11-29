@@ -204,7 +204,7 @@ public class VistaJuego extends JFrame implements IObserver {
         panelSur.add(lblJugadores[3], BorderLayout.EAST);
         btnDado = new JButton("Lanzar Dado");
         estilarBoton(btnDado);
-        btnDado.setEnabled(false);
+        btnDado.setEnabled(false );
         btnAccionLobby = new JButton("Listo / Comenzar");
         estilarBoton(btnAccionLobby);
         btnAbandonar = new JButton("Abandonar Partida");
@@ -264,7 +264,12 @@ public class VistaJuego extends JFrame implements IObserver {
             if (estadoDTO.getTipoEvento() == TipoEvento.FIN_POR_ABANDONO || estadoDTO.getTipoEvento() == TipoEvento.FIN_PARTIDA) {
                 setBotonDadoHabilitado(false);
                 mostrarTablaPosiciones(modelo.generarTablaPosiciones());
-                mostrarPantalla(PANTALLA_MENU);
+                modelo.reiniciarParaNuevaRonda();
+                btnDado.setText("Lanzar Dado");
+                btnAccionLobby.setText("Listo / Comenzar");
+                btnAccionLobby.setEnabled(true);
+                actualizarTextoEstado("Partida finalizada. Presiona Listo / Comenzar para una nueva ronda.");
+                renderizarTablero();
             } else if (estadoDTO.getTipoEvento() == TipoEvento.ABANDONO) {
                 int slotAbandono = estadoDTO.getSlotsJugadores().getOrDefault(estadoDTO.getIdJugadorAfectado(), 0);
                 actualizarTextoEstado("El Jugador " + slotAbandono + " abandonó. Turno del Jugador " + slotTurno);

@@ -484,6 +484,28 @@ public class ModeloJuego implements IGameState {
         }
     }
 
+    public void reiniciarParaNuevaRonda() {
+        lockEstado.lock();
+        try {
+            this.partidaIniciada = false;
+            this.dadoLanzado = false;
+            this.seisConsecutivos = 0;
+            this.ultimaFichaMovida = -1;
+            this.pasosExtraPendientes = 0;
+            this.dado.setValorActual(0);
+            this.jugadoresAbandonaron.clear();
+            this.colaTurnos.clear();
+            this.colaTurnos.addAll(this.jugadoresActivos);
+            if (!this.colaTurnos.isEmpty()) {
+                this.turnoActualUUID = this.colaTurnos.peek();
+                this.turnoActual = slotPorJugador.getOrDefault(this.turnoActualUUID, 1);
+            }
+            reiniciarTablero();
+        } finally {
+            lockEstado.unlock();
+        }
+    }
+
     public static class Dado {
         private int valorActual = 0;
         public int lanzar() { this.valorActual = (int) (Math.random() * 6) + 1; return this.valorActual; }
