@@ -47,9 +47,6 @@ public class Suscriptor implements ISuscriptor, IBroker {
                 }
                 if (evento.getTipo() == TipoEvento.ASIGNAR_ID) {
                     this.idClienteLocal = UUID.fromString(evento.getContenidoJson());
-                    modeloLocal.registrarJugadorEnSala(this.idClienteLocal, this.nombreLocal);
-                    EstadoPartidaDTO estadoInicial = modeloLocal.construirEstadoDTO(TipoEvento.SYNC_ESTADO, this.idClienteLocal);
-                    modeloLocal.notificaObservadores(estadoInicial);
                     if (onIdAsignadoCallback != null) {
                         onIdAsignadoCallback.accept(this.idClienteLocal);
                     }
@@ -66,15 +63,19 @@ public class Suscriptor implements ISuscriptor, IBroker {
     @Override
     public void onMensajeRecibido(String topico, EventoJuegoJSON payload) {
         if (payload.getTipo() == TipoEvento.JUGADOR_UNIDO) {
-            if (payload.getIdEmisor() != null && !payload.getIdEmisor().equals(idClienteLocal)) {
-                modeloLocal.registrarJugadorEnSala(payload.getIdEmisor(), payload.getContenidoJson());
-                EstadoPartidaDTO dto = modeloLocal.construirEstadoDTO(TipoEvento.SYNC_ESTADO, idClienteLocal);
-                modeloLocal.notificaObservadores(dto);
-                new Thread(() -> {
-                    try { Thread.sleep(150); } catch (InterruptedException ignored) {}
-                    publicar(topico, new EventoJuegoJSON(topico, TipoEvento.SYNC_ESTADO, idClienteLocal, dto.toJsonPlano()));
-                }).start();
+            String rosterStr = payload.getContenidoJson();
+            if (rosterStr != null && !rosterStr.isEmpty()) {
+                for (String par : rosterStr.split(",")) {
+                    String[] kv = par.split("=", 2);
+                    if (kv.length == 2) {
+                        UUID idJug = UUID.fromString(kv[0].trim());
+                        String nombreJug = kv[1].trim();
+                        modeloLocal.registrarJugadorEnSala(idJug, nombreJug);
+                    }
+                }
             }
+            EstadoPartidaDTO dto = modeloLocal.construirEstadoDTO(TipoEvento.SYNC_ESTADO, idClienteLocal);
+            modeloLocal.notificaObservadores(dto);
             return;
         }
         if (payload.getIdEmisor() != null && payload.getIdEmisor().equals(idClienteLocal) &&

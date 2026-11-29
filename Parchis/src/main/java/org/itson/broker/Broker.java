@@ -1,30 +1,20 @@
 package org.itson.broker;
 
-
-import org.itson.contracts.EventoJuegoJSON;
-import org.itson.contracts.IBroker;
-import org.itson.contracts.ISuscriptor;
-import org.itson.contracts.TipoEvento;
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
+import org.itson.contracts.*;
+import java.io.*;
+import java.net.*;
+import java.util.*;
+import java.util.concurrent.*;
 
 public class Broker implements IBroker {
     private final Map<String, List<ISuscriptor>> suscriptoresPorTopico = new ConcurrentHashMap<>();
+    private final Map<String, Map<UUID, String>> jugadoresPorTopico = new ConcurrentHashMap<>();
     private final List<ClienteConectado> clientes = new CopyOnWriteArrayList<>();
     private volatile boolean activo = true;
 
     public void iniciar(int puerto) throws IOException {
         try (ServerSocket serverSocket = new ServerSocket(puerto)) {
-            System.out.println("Servidor iniciado en el puerto " + puerto);
+            System.out.println("=== SERVIDOR BROKER INICIADO EN PUERTO " + puerto + " ===");
             while (activo) {
                 Socket socket = serverSocket.accept();
                 UUID idAsignado = UUID.randomUUID();
@@ -64,6 +54,18 @@ public class Broker implements IBroker {
         return false;
     }
 
+    private String construirRosterTopico(String topico) {
+        Map<UUID, String> mapa = jugadoresPorTopico.get(topico);
+        if (mapa == null || mapa.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<UUID, String> entry : mapa.entrySet()) {
+            if (sb.length() > 0) sb.append(",");
+            String nombreLimpio = entry.getValue().replace(",", "").replace("=", "").replace("|", "");
+            sb.append(entry.getKey().toString()).append("=").append(nombreLimpio);
+        }
+        return sb.toString();
+    }
+
     private class ClienteConectado implements ISuscriptor, Runnable {
         private final UUID idJugador;
         private final Socket socket;
@@ -99,15 +101,25 @@ public class Broker implements IBroker {
                 String linea;
                 while ((linea = in.readLine()) != null) {
                     EventoJuegoJSON evento = EventoJuegoJSON.deserializar(linea);
-                    if (evento == null) continue;
+                    if (evento == null) {
+                        continue;
+                    }
                     this.topicoActual = evento.getTopico();
                     if (evento.getTipo() == TipoEvento.SUSCRIBIR) {
                         suscribir(topicoActual, this);
+                        Map<UUID, String> roster = jugadoresPorTopico.computeIfAbsent(topicoActual, k -> Collections.synchronizedMap(new LinkedHashMap<>()));
+                        String nombre = (evento.getContenidoJson() != null && !evento.getContenidoJson().isBlank())
+                                ? evento.getContenidoJson().trim()
+                                : "Jugador";
+                        roster.put(idJugador, nombre);
+                        String rosterSerializado = construirRosterTopico(topicoActual);
                         publicar(topicoActual, new EventoJuegoJSON(
-                                topicoActual, TipoEvento.JUGADOR_LISTO, idJugador, idJugador.toString()
+                                topicoActual, TipoEvento.JUGADOR_UNIDO, idJugador, rosterSerializado
                         ));
                     } else if (evento.getTipo() == TipoEvento.DESUSCRIBIR) {
                         desuscribir(topicoActual, this);
+                        Map<UUID, String> roster = jugadoresPorTopico.get(topicoActual);
+                        if (roster != null) roster.remove(idJugador);
                         cerrar();
                         break;
                     } else if (evento.getTipo() == TipoEvento.HEARTBEAT) {
@@ -122,18 +134,19 @@ public class Broker implements IBroker {
                 System.out.println("[Broker] Desconexión inesperada de " + idJugador);
             } finally {
                 desuscribir(topicoActual, this);
+                Map<UUID, String> roster = jugadoresPorTopico.get(topicoActual);
+                if (roster != null) roster.remove(idJugador);
                 clientes.remove(this);
                 cerrar();
             }
         }
-
         private void cerrar() {
             try {
                 if (socket != null && !socket.isClosed()) socket.close();
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
         }
     }
-
     public static void main(String[] args) throws IOException {
         int puerto = (args.length > 0) ? Integer.parseInt(args[0]) : 5000;
         new Broker().iniciar(puerto);
