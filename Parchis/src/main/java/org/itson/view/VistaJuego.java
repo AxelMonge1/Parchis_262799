@@ -2,7 +2,6 @@ package org.itson.view;
 
 import org.itson.contracts.*;
 import org.itson.model.ModeloJuego;
-
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
@@ -189,22 +188,21 @@ public class VistaJuego extends JFrame implements IObserver {
                 }
             }
         });
+
         lblJugadores = new JLabel[4];
         lblJugadores[0] = crearCardJugador("Jugador 1", coloresLocales.get(1));
         lblJugadores[1] = crearCardJugador("Jugador 2", coloresLocales.get(2));
         lblJugadores[2] = crearCardJugador("Jugador 3", coloresLocales.get(3));
         lblJugadores[3] = crearCardJugador("Jugador 4", coloresLocales.get(4));
+
         JPanel panelNorte = new JPanel(new BorderLayout());
         panelNorte.setOpaque(false);
         panelNorte.add(lblJugadores[0], BorderLayout.WEST);
         panelNorte.add(lblJugadores[1], BorderLayout.EAST);
-        JPanel panelSur = new JPanel(new BorderLayout());
-        panelSur.setOpaque(false);
-        panelSur.add(lblJugadores[2], BorderLayout.WEST);
-        panelSur.add(lblJugadores[3], BorderLayout.EAST);
+
         btnDado = new JButton("Lanzar Dado");
         estilarBoton(btnDado);
-        btnDado.setEnabled(false );
+        btnDado.setEnabled(false);
         btnAccionLobby = new JButton("Listo / Comenzar");
         estilarBoton(btnAccionLobby);
         btnAbandonar = new JButton("Abandonar Partida");
@@ -223,19 +221,23 @@ public class VistaJuego extends JFrame implements IObserver {
         lblEstado = new JLabel("Esperando inicio...", SwingConstants.CENTER);
         lblEstado.setFont(new Font("Arial", Font.BOLD, 14));
         lblEstado.setForeground(Color.WHITE);
-        JPanel panelInferior = new JPanel(new GridLayout(2, 1, 5, 5));
-        panelInferior.setOpaque(false);
         JPanel panelBotones = new JPanel();
         panelBotones.setOpaque(false);
         panelBotones.add(btnDado);
         panelBotones.add(btnAccionLobby);
         panelBotones.add(btnAbandonar);
-        panelInferior.add(panelBotones);
-        panelInferior.add(lblEstado);
+        JPanel panelControlesCentro = new JPanel(new GridLayout(2, 1, 5, 5));
+        panelControlesCentro.setOpaque(false);
+        panelControlesCentro.add(panelBotones);
+        panelControlesCentro.add(lblEstado);
+        JPanel panelSur = new JPanel(new BorderLayout());
+        panelSur.setOpaque(false);
+        panelSur.add(lblJugadores[2], BorderLayout.WEST);
+        panelSur.add(panelControlesCentro, BorderLayout.CENTER);
+        panelSur.add(lblJugadores[3], BorderLayout.EAST);
         panelTableroJuego.add(panelNorte, BorderLayout.NORTH);
         panelTableroJuego.add(panelTableroRender, BorderLayout.CENTER);
         panelTableroJuego.add(panelSur, BorderLayout.SOUTH);
-        panelTableroJuego.add(panelInferior, BorderLayout.PAGE_END);
     }
 
     @Override
@@ -244,12 +246,16 @@ public class VistaJuego extends JFrame implements IObserver {
             renderizarTablero();
             int slotTurno = estadoDTO.getSlotsJugadores().getOrDefault(estadoDTO.getTurnoActual(), 1);
             mostrarTurnoActual(slotTurno);
+            String[] nombresSlots = {"Jugador 1", "Jugador 2", "Jugador 3", "Jugador 4"};
             estadoDTO.getNombresJugadores().forEach((uuid, nombre) -> {
                 Integer slot = estadoDTO.getSlotsJugadores().get(uuid);
                 if (slot != null && slot >= 1 && slot <= 4) {
-                    lblJugadores[slot - 1].setText(nombre);
+                    nombresSlots[slot - 1] = nombre;
                 }
             });
+            for (int i = 0; i < 4; i++) {
+                lblJugadores[i].setText(nombresSlots[i]);
+            }
             boolean esMiTurno = idJugadorLocal != null && idJugadorLocal.equals(estadoDTO.getTurnoActual());
             if (estadoDTO.getTipoEvento() == TipoEvento.INICIAR_JUEGO) {
                 int miSlot = estadoDTO.getSlotsJugadores().getOrDefault(idJugadorLocal, 1);
@@ -543,7 +549,6 @@ public class VistaJuego extends JFrame implements IObserver {
             g2.setColor(Color.BLACK);
             g2.drawOval(cx, cy, diameter, diameter);
         }
-
         if (texto != null && !texto.isEmpty()) {
             g2.setColor(Color.BLACK);
             g2.setFont(new Font("SansSerif", Font.PLAIN, Math.max(9, (int) (u * 0.36))));
