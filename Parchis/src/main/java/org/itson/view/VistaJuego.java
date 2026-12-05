@@ -189,7 +189,18 @@ public class VistaJuego extends JFrame implements IObserver {
             public void mouseClicked(MouseEvent e) {
                 int mx = e.getX();
                 int my = e.getY();
-                for (FichaHitbox hb : fichasHitboxes) {
+                int miSlot = (modelo != null && idJugadorLocal != null) ? modelo.getSlotDeJugador(idJugadorLocal) : -1;
+                for (int i = fichasHitboxes.size() - 1; i >= 0; i--) {
+                    FichaHitbox hb = fichasHitboxes.get(i);
+                    if (hb.idJugador == miSlot && hb.contains(mx, my)) {
+                        if (controlador != null) {
+                            controlador.procesarAccionJugador(hb.idJugador, hb.idFicha);
+                        }
+                        return;
+                    }
+                }
+                for (int i = fichasHitboxes.size() - 1; i >= 0; i--) {
+                    FichaHitbox hb = fichasHitboxes.get(i);
                     if (hb.contains(mx, my)) {
                         if (controlador != null) {
                             controlador.procesarAccionJugador(hb.idJugador, hb.idFicha);
@@ -458,6 +469,9 @@ public class VistaJuego extends JFrame implements IObserver {
             return;
         }
         Map<Integer, Integer> ocupacionCasillas = new HashMap<>();
+        int[][] desplazamientos = {
+                {0, 0}, {-4, -4}, {4, 4}, {-4, 4}, {4, -4}, {0, -5}, {0, 5}
+        };
         modelo.getPosicionesFichas().forEach((idJugador, fichas) -> {
             if (fichas == null) {
                 return;
@@ -473,7 +487,7 @@ public class VistaJuego extends JFrame implements IObserver {
                     gx = gridCoords[0] + 0.5;
                     gy = gridCoords[1] + 0.5;
                 } else if (pos >= 101 && pos <= 107) {
-                    int pasoPasillo = pos - 100; // 1..7
+                    int pasoPasillo = pos - 100;
                     if (idJugador == 1) { gx = 9.5; gy = pasoPasillo + 0.5; }
                     else if (idJugador == 2) { gx = 18.5 - pasoPasillo; gy = 9.5; }
                     else if (idJugador == 3) { gx = pasoPasillo + 0.5; gy = 9.5; }
@@ -483,12 +497,11 @@ public class VistaJuego extends JFrame implements IObserver {
                     gy = 9.5;
                 }
                 if (gx >= 0 && gy >= 0) {
-                    int key = pos * 10 + idJugador;
-                    int count = ocupacionCasillas.getOrDefault(key, 0);
-                    ocupacionCasillas.put(key, count + 1);
-                    int offsetPx = count * 3;
-                    int cx = (int) Math.round(ox + gx * u) + offsetPx;
-                    int cy = (int) Math.round(oy + gy * u) + offsetPx;
+                    int count = ocupacionCasillas.getOrDefault(pos, 0);
+                    ocupacionCasillas.put(pos, count + 1);
+                    int[] offset = desplazamientos[count % desplazamientos.length];
+                    int cx = (int) Math.round(ox + gx * u) + offset[0];
+                    int cy = (int) Math.round(oy + gy * u) + offset[1];
                     dibujarFichaVisual(g2, cx, cy, u, idJugador, idFicha);
                 }
             });

@@ -174,8 +174,8 @@ public class ModeloJuego implements IGameState {
         Map<Integer, Integer> fichas = posicionesFichas.get(turnoActual);
         Map<Integer, Integer> pasosMap = pasosRecorridos.get(turnoActual);
         int posActual = fichas.get(idFicha);
+        int salida = CASILLAS_SALIDA.get(turnoActual);
         if (posActual == -1) {
-            int salida = CASILLAS_SALIDA.get(turnoActual);
             fichas.put(idFicha, salida);
             pasosMap.put(idFicha, 1);
             evaluarCaptura(turnoActual, salida);
@@ -194,7 +194,7 @@ public class ModeloJuego implements IGameState {
                 int casillaPasillo = 100 + (pasosNuevos - 64);
                 fichas.put(idFicha, casillaPasillo);
             } else {
-                int nuevaPos = ((posActual - 1 + avance) % TOTAL_CASILLAS_RECORRIDO) + 1;
+                int nuevaPos = ((salida - 1 + (pasosNuevos - 1)) % TOTAL_CASILLAS_RECORRIDO) + 1;
                 fichas.put(idFicha, nuevaPos);
                 evaluarCaptura(turnoActual, nuevaPos);
             }
@@ -202,7 +202,10 @@ public class ModeloJuego implements IGameState {
         this.ultimaFichaMovida = idFicha;
         this.dadoLanzado = false;
         if (pasosExtraPendientes > 0) {
-            return true;
+            if (tieneMovimientosValidos(turnoActual)) {
+                return true;
+            }
+            pasosExtraPendientes = 0;
         }
         if (!eraPasoExtra && dado.getValorActual() == 6) {
             return true;
