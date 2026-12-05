@@ -2,6 +2,7 @@ package org.itson.view;
 
 import org.itson.contracts.*;
 import org.itson.model.ModeloJuego;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
@@ -27,6 +28,7 @@ public class VistaJuego extends JFrame implements IObserver {
     private JPanel panelTableroJuego;
     private JButton btnCrearPartidaMenu;
     private JButton btnUnirsePartidaMenu;
+    private JButton btnPersonalizarMenu;
     private JComboBox<Integer> cbCantFichas;
     private JComboBox<Integer> cbCasillasSeguras;
     private JComboBox<Integer> cbNumSalida;
@@ -39,6 +41,7 @@ public class VistaJuego extends JFrame implements IObserver {
     private JLabel[] lblJugadores;
     private JButton btnDado;
     private JButton btnAccionLobby;
+    private JButton btnPersonalizarJuego;
     private JButton btnAbandonar;
     private JLabel lblEstado;
     private final List<FichaHitbox> fichasHitboxes = new ArrayList<>();
@@ -50,12 +53,16 @@ public class VistaJuego extends JFrame implements IObserver {
 
     public VistaJuego() {
         this.coloresLocales = new HashMap<>();
+        restaurarColoresPorDefecto();
+        configurarVentana();
+        inicializarPantallas();
+    }
+
+    private void restaurarColoresPorDefecto() {
         coloresLocales.put(1, new Color(225, 40, 40));
         coloresLocales.put(2, new Color(40, 145, 235));
         coloresLocales.put(3, new Color(95, 185, 55));
         coloresLocales.put(4, new Color(245, 210, 25));
-        configurarVentana();
-        inicializarPantallas();
     }
 
     public void setIdentificadores(UUID idPartida, UUID idJugador) {
@@ -89,20 +96,24 @@ public class VistaJuego extends JFrame implements IObserver {
     private void crearPanelMenu() {
         panelMenu = new JPanel(new GridBagLayout());
         panelMenu.setBackground(new Color(110, 40, 200));
-        JPanel container = new JPanel(new GridLayout(3, 1, 15, 15));
+        JPanel container = new JPanel(new GridLayout(4, 1, 15, 15));
         container.setOpaque(false);
         JLabel lblTitulo = new JLabel("PARCHÍS", SwingConstants.CENTER);
         lblTitulo.setFont(new Font("Arial", Font.BOLD, 42));
         lblTitulo.setForeground(Color.WHITE);
         btnCrearPartidaMenu = new JButton("Crear partida");
         btnUnirsePartidaMenu = new JButton("Unirse a partida");
+        btnPersonalizarMenu = new JButton("Personalizar tablero");
         estilarBoton(btnCrearPartidaMenu);
         estilarBoton(btnUnirsePartidaMenu);
+        estilarBoton(btnPersonalizarMenu);
         btnCrearPartidaMenu.addActionListener(e -> mostrarPantalla(PANTALLA_CREAR));
         btnUnirsePartidaMenu.addActionListener(e -> mostrarPantalla(PANTALLA_UNIRSE));
+        btnPersonalizarMenu.addActionListener(e -> abrirDialogoPersonalizarTablero());
         container.add(lblTitulo);
         container.add(btnCrearPartidaMenu);
         container.add(btnUnirsePartidaMenu);
+        container.add(btnPersonalizarMenu);
         panelMenu.add(container);
     }
 
@@ -188,23 +199,23 @@ public class VistaJuego extends JFrame implements IObserver {
                 }
             }
         });
-
         lblJugadores = new JLabel[4];
         lblJugadores[0] = crearCardJugador("Jugador 1", coloresLocales.get(1));
         lblJugadores[1] = crearCardJugador("Jugador 2", coloresLocales.get(2));
         lblJugadores[2] = crearCardJugador("Jugador 3", coloresLocales.get(3));
         lblJugadores[3] = crearCardJugador("Jugador 4", coloresLocales.get(4));
-
         JPanel panelNorte = new JPanel(new BorderLayout());
         panelNorte.setOpaque(false);
         panelNorte.add(lblJugadores[0], BorderLayout.WEST);
         panelNorte.add(lblJugadores[1], BorderLayout.EAST);
-
         btnDado = new JButton("Lanzar Dado");
         estilarBoton(btnDado);
         btnDado.setEnabled(false);
         btnAccionLobby = new JButton("Listo / Comenzar");
         estilarBoton(btnAccionLobby);
+        btnPersonalizarJuego = new JButton("Colores");
+        estilarBoton(btnPersonalizarJuego);
+        btnPersonalizarJuego.addActionListener(e -> abrirDialogoPersonalizarTablero());
         btnAbandonar = new JButton("Abandonar Partida");
         estilarBoton(btnAbandonar);
         btnAbandonar.addActionListener(e -> {
@@ -218,6 +229,7 @@ public class VistaJuego extends JFrame implements IObserver {
                 controlador.onAbandonarPartida(idPartidaActual, idJugadorLocal);
             }
         });
+
         lblEstado = new JLabel("Esperando inicio...", SwingConstants.CENTER);
         lblEstado.setFont(new Font("Arial", Font.BOLD, 14));
         lblEstado.setForeground(Color.WHITE);
@@ -225,6 +237,7 @@ public class VistaJuego extends JFrame implements IObserver {
         panelBotones.setOpaque(false);
         panelBotones.add(btnDado);
         panelBotones.add(btnAccionLobby);
+        panelBotones.add(btnPersonalizarJuego);
         panelBotones.add(btnAbandonar);
         JPanel panelControlesCentro = new JPanel(new GridLayout(2, 1, 5, 5));
         panelControlesCentro.setOpaque(false);
@@ -238,6 +251,76 @@ public class VistaJuego extends JFrame implements IObserver {
         panelTableroJuego.add(panelNorte, BorderLayout.NORTH);
         panelTableroJuego.add(panelTableroRender, BorderLayout.CENTER);
         panelTableroJuego.add(panelSur, BorderLayout.SOUTH);
+    }
+
+    private void abrirDialogoPersonalizarTablero() {
+        JPanel panelSelector = new JPanel(new GridLayout(5, 2, 10, 10));
+        panelSelector.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        String[] etiquetas = {
+                "Color Casa 1 (Arriba Izq.):",
+                "Color Casa 2 (Arriba Der.):",
+                "Color Casa 3 (Abajo Izq.):",
+                "Color Casa 4 (Abajo Der.):"
+        };
+        JButton[] botonesColor = new JButton[4];
+        for (int i = 0; i < 4; i++) {
+            final int slot = i + 1;
+            panelSelector.add(new JLabel(etiquetas[i]));
+            JButton btnColor = new JButton("Cambiar");
+            btnColor.setOpaque(true);
+            btnColor.setBorderPainted(true);
+            btnColor.setBackground(coloresLocales.get(slot));
+            btnColor.setForeground(obtenerColorTextoContraste(coloresLocales.get(slot)));
+            btnColor.setFont(new Font("Arial", Font.BOLD, 12));
+            btnColor.setFocusPainted(false);
+            btnColor.addActionListener(e -> {
+                Color nuevoColor = JColorChooser.showDialog(
+                        this,
+                        "Selecciona color local para Jugador " + slot,
+                        coloresLocales.get(slot)
+                );
+                if (nuevoColor != null) {
+                    aplicarColorLocal(slot, nuevoColor);
+                    btnColor.setBackground(nuevoColor);
+                    btnColor.setForeground(obtenerColorTextoContraste(nuevoColor));
+                }
+            });
+            botonesColor[i] = btnColor;
+            panelSelector.add(btnColor);
+        }
+
+        JButton btnRestaurar = new JButton("Restaurar originales");
+        btnRestaurar.addActionListener(e -> {
+            restaurarColoresPorDefecto();
+            for (int i = 0; i < 4; i++) {
+                Color c = coloresLocales.get(i + 1);
+                aplicarColorLocal(i + 1, c);
+                botonesColor[i].setBackground(c);
+                botonesColor[i].setForeground(obtenerColorTextoContraste(c));
+            }
+        });
+        panelSelector.add(new JLabel(""));
+        panelSelector.add(btnRestaurar);
+        JOptionPane.showMessageDialog(
+                this,
+                panelSelector,
+                "Personalizar Colores del Tablero (Vista Local)",
+                JOptionPane.PLAIN_MESSAGE
+        );
+    }
+
+    private void aplicarColorLocal(int slot, Color nuevoColor) {
+        coloresLocales.put(slot, nuevoColor);
+        if (lblJugadores != null && lblJugadores[slot - 1] != null) {
+            lblJugadores[slot - 1].setBackground(nuevoColor);
+            lblJugadores[slot - 1].setForeground(obtenerColorTextoContraste(nuevoColor));
+        }
+        renderizarTablero();
+    }
+
+    private Color obtenerColorTextoContraste(Color fondo) {
+        double luminancia = (0.299 * fondo.getRed() + 0.587 * fondo.getGreen() + 0.114 * fondo.getBlue()) / 255.0;
+        return luminancia > 0.65 ? Color.BLACK : Color.WHITE;
     }
 
     @Override
@@ -425,7 +508,7 @@ public class VistaJuego extends JFrame implements IObserver {
         g2.setColor(Color.BLACK);
         g2.setStroke(new BasicStroke(1.8f));
         g2.drawOval(cx - r, cy - r, r * 2, r * 2);
-        g2.setColor(Color.WHITE);
+        g2.setColor(obtenerColorTextoContraste(colorJugador));
         g2.setFont(new Font("Arial", Font.BOLD, Math.max(10, (int) (u * 0.38))));
         FontMetrics fm = g2.getFontMetrics();
         String txt = String.valueOf(idFicha);
@@ -617,7 +700,7 @@ public class VistaJuego extends JFrame implements IObserver {
     private JLabel crearCardJugador(String texto, Color color) {
         JLabel lbl = new JLabel(texto, SwingConstants.CENTER);
         lbl.setFont(new Font("Arial", Font.BOLD, 13));
-        lbl.setForeground(Color.WHITE);
+        lbl.setForeground(obtenerColorTextoContraste(color));
         lbl.setOpaque(true);
         lbl.setBackground(color);
         lbl.setPreferredSize(new Dimension(160, 40));
